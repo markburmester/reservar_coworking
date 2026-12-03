@@ -7,8 +7,8 @@ Variables de entorno:
   FREESOUL_PIN     PIN de cliente (obligatorio para reservar).
   DRY_RUN          "1" -> hace todo (incluido validar el PIN) menos confirmar la reserva.
   TARGET_DATE      Fecha a reservar (dd/mm/aaaa) para pruebas; por defecto hoy + 6.
-  PREFERRED_DESK   Número de puesto preferido (por defecto 27).
-  OFFICE           Oficina permitida (por defecto 3).
+  PREFERRED_DESK   Número de puesto preferido (obligatorio).
+  OFFICE           Oficina permitida (obligatorio).
   CRON_SCHEDULE    Lo rellena GitHub Actions; sirve para elegir la ejecución correcta según el horario de verano.
   RANDOM_WINDOW    "HH:MM-HH:MM" -> espera hasta una hora aleatoria de esa franja (hora de Madrid).
 """
@@ -125,8 +125,12 @@ def wait_random(window):
 def main():
     dry_run = os.environ.get("DRY_RUN", "") == "1"
     pin = os.environ.get("FREESOUL_PIN", "").strip()
-    preferred = os.environ.get("PREFERRED_DESK", "27").strip()
-    office = os.environ.get("OFFICE", "3").strip()
+    preferred = os.environ.get("PREFERRED_DESK", "").strip()
+    office = os.environ.get("OFFICE", "").strip()
+    for name, value in (("PREFERRED_DESK", preferred), ("OFFICE", office)):
+        if not value.isdigit():
+            fail(f"Falta la variable {name} (o no es un número). Créala en Settings → Secrets and variables "
+                 f"→ Actions → Variables.")
 
     now = datetime.now(MADRID)
     if not should_run_now(now):

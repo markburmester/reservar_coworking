@@ -16,6 +16,9 @@ on:
       target_date:
         description: "Fecha a reservar dd/mm/aaaa (vacío = hoy + 6 días)"
         required: false
+      puesto:
+        description: "Puesto solo para esta ejecución (vacío = variable PREFERRED_DESK)"
+        required: false
 
 jobs:
   reservar:
@@ -34,4 +37,7 @@ jobs:
           RANDOM_WINDOW: ${{ github.event_name == 'schedule' && '07:00-08:00' || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           TARGET_DATE: ${{ inputs.target_date }}
+          # Configuración de cada persona: variables del repositorio (Settings → Secrets and variables → Actions → Variables)
+          PREFERRED_DESK: ${{ inputs.puesto || vars.PREFERRED_DESK }}
+          OFFICE: ${{ vars.OFFICE }}
         run: python reservar.py
