@@ -1,0 +1,37 @@
+name: Reserva coworking
+
+on:
+  schedule:
+    # Dos horarios en UTC: el script solo actúa en el que corresponde a las 06:40 de Madrid
+    # (verano UTC+2 / invierno UTC+1) y reserva a una hora aleatoria entre 07:00 y 08:00.
+    # Martes a sábado: reserva de lunes a viernes (hoy + 6 días).
+    - cron: "40 4 * * 2-6"
+    - cron: "40 5 * * 2-6"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Modo prueba (no confirma la reserva)"
+        type: boolean
+        default: true
+      target_date:
+        description: "Fecha a reservar dd/mm/aaaa (vacío = hoy + 6 días)"
+        required: false
+
+jobs:
+  reservar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Reservar
+        env:
+          FREESOUL_PIN: ${{ secrets.FREESOUL_PIN }}
+          CRON_SCHEDULE: ${{ github.event.schedule }}
+          RANDOM_WINDOW: ${{ github.event_name == 'schedule' && '07:00-08:00' || '' }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          TARGET_DATE: ${{ inputs.target_date }}
+        run: python reservar.py
