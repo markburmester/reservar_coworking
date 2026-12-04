@@ -21,10 +21,15 @@ on:
       puesto:
         description: "Puesto solo para esta ejecución (vacío = variable PREFERRED_DESK)"
         required: false
+      aleatorio:
+        description: "Como las programadas: esperar a una hora aleatoria entre 7:00 y 8:00 (para cron-job.org)"
+        type: boolean
+        default: false
 
-# Las ejecuciones programadas van en cola, de una en una, para que dos nunca reserven a la vez.
+# Las ejecuciones automáticas (programadas o de cron-job.org) van en cola, de una en una,
+# para que dos nunca reserven a la vez.
 concurrency:
-  group: ${{ github.event_name == 'schedule' && 'reserva-automatica' || github.run_id }}
+  group: ${{ (github.event_name == 'schedule' || inputs.aleatorio == true || inputs.aleatorio == 'true') && 'reserva-automatica' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -40,9 +45,9 @@ jobs:
       - name: Reservar
         env:
           FREESOUL_PIN: ${{ secrets.FREESOUL_PIN }}
-          CRON_SCHEDULE: ${{ github.event.schedule }}
-          RANDOM_WINDOW: ${{ github.event_name == 'schedule' && '07:00-08:00' || '' }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          CRON_SCHEDULE: ${{ (github.event_name == 'schedule' || inputs.aleatorio == true || inputs.aleatorio == 'true') && 'auto' || '' }}
+          RANDOM_WINDOW: ${{ (github.event_name == 'schedule' || inputs.aleatorio == true || inputs.aleatorio == 'true') && '07:00-08:00' || '' }}
+          DRY_RUN: ${{ (inputs.dry_run == true || inputs.dry_run == 'true') && '1' || '' }}
           TARGET_DATE: ${{ inputs.target_date }}
           # Configuración de cada persona: variables del repositorio (Settings → Secrets and variables → Actions → Variables)
           PREFERRED_DESK: ${{ inputs.puesto || vars.PREFERRED_DESK }}

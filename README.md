@@ -62,6 +62,20 @@ En **Run workflow** puedes rellenar:
 - **Fecha a reservar** (`dd/mm/aaaa`): vacío = hoy + 6 días.
 - **Puesto**: solo para esta ejecución; vacío = tu variable `PREFERRED_DESK`.
 
+## Disparador externo (opcional, más puntual que el horario de GitHub)
+
+GitHub no garantiza las ejecuciones programadas. Para más fiabilidad, un servicio como
+[cron-job.org](https://cron-job.org) puede lanzar el workflow cada mañana (martes a sábado, 06:45 Madrid):
+
+- **URL** (método POST): `https://api.github.com/repos/<usuario>/<repo>/actions/workflows/reserva.yml/dispatches`
+- **Cabeceras**: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`,
+  `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
+- **Cuerpo**: `{"ref":"main","inputs":{"dry_run":"false","aleatorio":"true"}}`
+- **Token**: fine-grained token de GitHub con acceso solo a este repositorio y permiso *Actions: Read and write*.
+
+Con `aleatorio` espera a una hora aleatoria entre 7:00 y 8:00 y va en la misma cola que las programadas,
+así que nunca reservan dos veces.
+
 ## Ejecutar en local
 
 ```bash
