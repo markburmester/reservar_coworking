@@ -2,11 +2,13 @@ name: Reserva coworking
 
 on:
   schedule:
-    # Dos horarios en UTC: el script solo actúa en el que corresponde a las 06:40 de Madrid
-    # (verano UTC+2 / invierno UTC+1) y reserva a una hora aleatoria entre 07:00 y 08:00.
+    # Varios arranques (UTC 04:40-06:40) por si GitHub se salta alguno. Cubren verano (UTC+2) e invierno (UTC+1):
+    # el script solo actúa entre las 06:30 y las 12:00 de Madrid y reserva a una hora aleatoria entre 07:00 y 08:00.
+    # La primera que reserva gana; las demás ven la reserva en el panel y no hacen nada.
     # Martes a sábado: reserva de lunes a viernes (hoy + 6 días).
     - cron: "40 4 * * 2-6"
-    - cron: "40 5 * * 2-6"
+    - cron: "0,20,40 5 * * 2-6"
+    - cron: "0,20,40 6 * * 2-6"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -20,13 +22,18 @@ on:
         description: "Puesto solo para esta ejecución (vacío = variable PREFERRED_DESK)"
         required: false
 
+# Las ejecuciones programadas van en cola, de una en una, para que dos nunca reserven a la vez.
+concurrency:
+  group: ${{ github.event_name == 'schedule' && 'reserva-automatica' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   reservar:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt

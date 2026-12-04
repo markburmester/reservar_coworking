@@ -9,7 +9,7 @@ Variables de entorno:
   TARGET_DATE      Fecha a reservar (dd/mm/aaaa) para pruebas; por defecto hoy + 6.
   PREFERRED_DESK   Número de puesto preferido (obligatorio).
   OFFICE           Oficina permitida (obligatorio).
-  CRON_SCHEDULE    Lo rellena GitHub Actions; sirve para elegir la ejecución correcta según el horario de verano.
+  CRON_SCHEDULE    Lo rellena GitHub Actions en las ejecuciones programadas: solo actúan entre las 06:30 y las 12:00 de Madrid.
   RANDOM_WINDOW    "HH:MM-HH:MM" -> espera hasta una hora aleatoria de esa franja (hora de Madrid).
 """
 
@@ -34,8 +34,10 @@ TIMESLOT_1_DIA = "8"
 MADRID = ZoneInfo("Europe/Madrid")
 
 # Las dos entradas cron del workflow (UTC). Solo una corresponde a las 12:00 de Madrid según la época del año.
-CRON_WINTER = "40 5 * * 2-6"   # 06:40 Madrid en invierno (UTC+1)
-CRON_SUMMER = "40 4 * * 2-6"   # 06:40 Madrid en verano (UTC+2)
+# Las ejecuciones programadas están en UTC y cubren verano e invierno; solo actúan dentro de esta franja
+# de Madrid. Varias pueden caer dentro: la primera reserva y las demás ven la reserva y no hacen nada.
+SCHEDULE_FROM = (6, 30)
+SCHEDULE_UNTIL = (12, 0)
 
 
 def log(msg):
@@ -100,12 +102,10 @@ def existing_booking(s, pin, target):
 
 
 def should_run_now(now):
-    """Con dos cron (verano/invierno), decide si esta ejecución es la buena."""
-    schedule = os.environ.get("CRON_SCHEDULE", "").strip()
-    if not schedule:
+    """Las ejecuciones programadas solo actúan dentro de la franja de Madrid; las manuales siempre."""
+    if not os.environ.get("CRON_SCHEDULE", "").strip():
         return True  # ejecución manual
-    summer = now.utcoffset() == timedelta(hours=2)
-    return schedule == (CRON_SUMMER if summer else CRON_WINTER)
+    return SCHEDULE_FROM <= (now.hour, now.minute) < SCHEDULE_UNTIL
 
 
 def wait_random(window):
@@ -134,7 +134,7 @@ def main():
 
     now = datetime.now(MADRID)
     if not should_run_now(now):
-        log("Esta ejecución programada no corresponde al horario actual (verano/invierno). Salgo.")
+        log(f"Ejecución programada fuera de la franja ({now:%H:%M} en Madrid). Salgo.")
         return
 
     if os.environ.get("TARGET_DATE"):
