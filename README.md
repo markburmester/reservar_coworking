@@ -6,6 +6,7 @@ Reserva automáticamente tu puesto para hoy + 6 días (solo días laborables), c
 - Antes de reservar mira en tu panel de usuario si ya tienes reserva ese día, para no duplicarla.
 - Se ejecuta de martes a sábado a una hora aleatoria entre las 7:00 y las 8:00 (hora de Madrid).
 - Solo confirma si tu PIN tiene un plan activo (si no, la reserva se cobraría y no la hace).
+- Opcionalmente, no reserva en las fechas que excluyas (Navidad, vacaciones, festivos…).
 
 ## Cómo usarlo (cada persona en su propio repositorio)
 
@@ -38,6 +39,24 @@ Mismo sitio, pero en la **pestaña Variables → New repository variable**:
 | `OFFICE` | Número de tu oficina | `3` |
 
 Son obligatorias: si falta alguna, el workflow falla y no reserva nada.
+
+Opcionalmente, puedes crear también:
+
+| Nombre | Valor | Ejemplo |
+|---|---|---|
+| `EXCLUDED_DATES` | Fechas en las que **no** reservar, separadas por comas | `24/12-08/01, 15/08, 10/03/2027-14/03/2027` |
+
+Formatos admitidos:
+
+| Formato | Significado |
+|---|---|
+| `24/12-08/01` | Rango que se repite cada año (puede cruzar el cambio de año). |
+| `15/08` | Día que se repite cada año. |
+| `01/05/2027` | Día concreto, solo ese año. |
+| `10/03/2027-14/03/2027` | Rango concreto (por ejemplo, unas vacaciones). |
+
+Los rangos incluyen los dos extremos. Se comprueba la fecha que se iba a reservar (hoy + 6 días), también
+en las ejecuciones a mano. Si una fecha está mal escrita, el workflow falla y no reserva nada.
 
 ### 4. Haz una prueba
 
@@ -80,7 +99,7 @@ así que nunca reservan dos veces.
 
 ```bash
 pip install -r requirements.txt
-DRY_RUN=1 FREESOUL_PIN=... PREFERRED_DESK=27 OFFICE=3 python reservar.py
+DRY_RUN=1 FREESOUL_PIN=... PREFERRED_DESK=27 OFFICE=3 EXCLUDED_DATES="24/12-08/01" python reservar.py
 ```
 
 ## A tener en cuenta

@@ -52,4 +52,5 @@ jobs:
           # Configuración de cada persona: variables del repositorio (Settings → Secrets and variables → Actions → Variables)
           PREFERRED_DESK: ${{ inputs.puesto || vars.PREFERRED_DESK }}
           OFFICE: ${{ vars.OFFICE }}
+          EXCLUDED_DATES: ${{ vars.EXCLUDED_DATES }}
         run: python reservar.py

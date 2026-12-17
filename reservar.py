@@ -11,6 +11,8 @@ Variables de entorno:
   OFFICE           Oficina permitida (obligatorio).
   CRON_SCHEDULE    Lo rellena GitHub Actions en las ejecuciones programadas: solo actúan entre las 06:30 y las 12:00 de Madrid.
   RANDOM_WINDOW    "HH:MM-HH:MM" -> espera hasta una hora aleatoria de esa franja (hora de Madrid).
+  EXCLUDED_DATES   Opcional. Fechas en las que no reservar, separadas por comas. Sin año se repiten cada año:
+                   "24/12-08/01, 15/08, 01/05/2027, 10/03/2027-14/03/2027".
 """
 
 import os
@@ -101,6 +103,59 @@ def existing_booking(s, pin, target):
     return None
 
 
+class BadRange(ValueError):
+    """Rango bien escrito pero incoherente (se muestra el motivo al usuario)."""
+
+
+def parse_day(text):
+    """'dd/mm' -> (mes, día) que se repite cada año; 'dd/mm/aaaa' -> fecha concreta."""
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", text.strip())
+    if not m:
+        raise ValueError(text)
+    day, month, year = int(m.group(1)), int(m.group(2)), m.group(3)
+    d = datetime(int(year) if year else 2000, month, day).date()  # 2000 es bisiesto: admite 29/02
+    return d if year else (month, day)
+
+
+def parse_excluded_dates(value):
+    """Convierte EXCLUDED_DATES en una lista de (texto, comprobación). Falla si hay algo mal escrito."""
+    rules = []
+    for entry in filter(None, (e.strip() for e in re.split(r"[,;\n]", value or ""))):
+        try:
+            parts = entry.split("-")
+            if len(parts) == 1:
+                a = parse_day(parts[0])
+                if isinstance(a, tuple):
+                    rules.append((entry, lambda t, a=a: (t.month, t.day) == a))
+                else:
+                    rules.append((entry, lambda t, a=a: t == a))
+            elif len(parts) == 2:
+                a, b = parse_day(parts[0]), parse_day(parts[1])
+                if isinstance(a, tuple) != isinstance(b, tuple):
+                    raise BadRange("pon el año en las dos fechas del rango o en ninguna")
+                if isinstance(a, tuple):
+                    if a <= b:
+                        rules.append((entry, lambda t, a=a, b=b: a <= (t.month, t.day) <= b))
+                    else:  # cruza el cambio de año, p. ej. 24/12-08/01
+                        rules.append((entry, lambda t, a=a, b=b: (t.month, t.day) >= a or (t.month, t.day) <= b))
+                else:
+                    if a > b:
+                        raise BadRange("la fecha de inicio es posterior a la de fin")
+                    rules.append((entry, lambda t, a=a, b=b: a <= t <= b))
+            else:
+                raise ValueError(entry)
+        except ValueError as e:
+            detail = f" ({e})" if isinstance(e, BadRange) else ""
+            fail(f"EXCLUDED_DATES: no entiendo '{entry}'{detail}. Usa dd/mm, dd/mm/aaaa o rangos como "
+                 f"24/12-08/01, separados por comas.")
+    return rules
+
+
+def excluded_by(rules, target):
+    """Devuelve el texto de la regla que excluye `target`, o None."""
+    return next((entry for entry, check in rules if check(target)), None)
+
+
 def should_run_now(now):
     """Las ejecuciones programadas solo actúan dentro de la franja de Madrid; las manuales siempre."""
     if not os.environ.get("CRON_SCHEDULE", "").strip():
@@ -131,6 +186,7 @@ def main():
         if not value.isdigit():
             fail(f"Falta la variable {name} (o no es un número). Créala en Settings → Secrets and variables "
                  f"→ Actions → Variables.")
+    excluded = parse_excluded_dates(os.environ.get("EXCLUDED_DATES", ""))
 
     now = datetime.now(MADRID)
     if not should_run_now(now):
@@ -143,6 +199,10 @@ def main():
         target = (now + timedelta(days=6)).date()
     if target.weekday() >= 5:
         log(f"{target:%d/%m/%Y} es fin de semana. No hay nada que reservar.")
+        return
+    rule = excluded_by(excluded, target)
+    if rule:
+        log(f"{target:%d/%m/%Y} está en tus fechas excluidas ({rule}). No reservo.")
         return
 
     if os.environ.get("RANDOM_WINDOW"):
